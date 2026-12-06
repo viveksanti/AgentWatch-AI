@@ -1,4 +1,4 @@
-import type { Agent, Execution, Overview } from "./types";
+import type { Agent, Execution, Overview, ToolInfo } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api";
 
@@ -20,6 +20,7 @@ export const api = {
   overview: () => request<Overview>("/observer/overview"),
   agents: () => request<Agent[]>("/agents"),
   agent: (id: string) => request<Agent>(`/agents/${id}`),
+  tools: () => request<ToolInfo[]>("/agents/tools"),
   createAgent: (data: Partial<Agent>) => request<Agent>("/agents", { method: "POST", body: JSON.stringify(data) }),
   updateAgent: (id: string, data: Partial<Agent>) => request<Agent>(`/agents/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
   deleteAgent: (id: string) => request<Agent>(`/agents/${id}`, { method: "DELETE" }),

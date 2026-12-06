@@ -14,8 +14,20 @@ const STACK = [
 
 const DECISIONS = [
   {
-    title: "Simulation mode by default",
-    body: "The app runs fully without API keys — all executions are recorded with realistic simulated responses. This means anyone can demo the product without spending credits, and developers can run it locally instantly.",
+    title: "Live AI, with an honest offline mode",
+    body: "With an OpenAI or Gemini key the agents call real models. Without one, the app still works end to end with sample answers — but every such run is flagged as simulated in the UI and the data, so canned output is never passed off as real. A daily live-run cap protects the API budget on the public demo.",
+  },
+  {
+    title: "Graded, not just completed",
+    body: "A reply coming back is not the same as a correct answer. Every run is graded separately from its completion status: rule checks catch empty, refused, blocked, truncated, and tool-failure responses, and in live mode an LLM judge scores the answer 1–5 against the agent's instructions and the task. Runs end up PASS, needs review, or FAIL.",
+  },
+  {
+    title: "Agents that use tools",
+    body: "Agents can be given tools — a safe calculator, the current date and time, and text statistics. The model decides when to call them in a bounded loop (max 5 rounds) on both OpenAI and Gemini, and every call, its input, output, and latency is recorded as a trace on the execution.",
+  },
+  {
+    title: "Real cost accounting",
+    body: "Input and output tokens are tracked separately and priced per model (overridable via MODEL_PRICING_JSON), including the judge's own usage. Live spend and the projected cost of simulated runs are reported separately so the numbers are never mixed.",
   },
   {
     title: "Dual AI provider with fallback",
@@ -31,7 +43,11 @@ const DECISIONS = [
   },
   {
     title: "Observability as a first-class feature",
-    body: "Every execution stores latency, token count, and cost. The observability page shows live trends, per-agent breakdown, and success/failure distribution — the kind of data that matters in production AI systems.",
+    body: "Every execution stores latency, input/output tokens, cost, quality grade, and tool trace. The observability page shows quality pass rate, completion rate, live spend, trends, and a per-agent breakdown — the kind of data that matters in production AI systems.",
+  },
+  {
+    title: "Tested",
+    body: "Unit tests cover the tool loop on both providers, provider fallback, cost calculation, the quality grader, the live-run budget, the calculator's parser, and demo-agent protection — all with mocked providers, so they run without keys or a database.",
   },
 ];
 
@@ -56,7 +72,7 @@ export default function AboutPage() {
 
       <section className="about-section card">
         <h2>What it does</h2>
-        <p>AgentWatch is an AI agent operations dashboard. You create agents with custom roles and system prompts, run them on text tasks or uploaded documents, and monitor every execution with full observability — latency, token usage, estimated cost, and success rate.</p>
+        <p>AgentWatch is an AI agent operations dashboard. You create agents with custom roles, system prompts, and tools, run them on text tasks or uploaded documents, and monitor every execution with full observability — whether the answer was actually good, which tools were called, latency, token usage, and cost.</p>
         <p>The platform supports five pre-built agent types (recruiting, research, content, engineering, support) and lets visitors build their own agents from templates and run them immediately — all without an account or API key.</p>
       </section>
 
@@ -95,7 +111,7 @@ export default function AboutPage() {
           <div className="arch-arrow">→</div>
           <div className="arch-box arch-be">
             <strong>Backend API</strong>
-            <span>NestJS · Railway</span>
+            <span>NestJS · Render</span>
           </div>
           <div className="arch-arrow">→</div>
           <div className="arch-box arch-db">

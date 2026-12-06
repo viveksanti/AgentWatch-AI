@@ -21,6 +21,13 @@ services:
           property: connectionString
       - key: FRONTEND_URL
         sync: false   # fill in after Vercel deploy
+      # Live AI: add a key, then set AI_SIMULATION to "false"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: LIVE_DAILY_RUN_LIMIT
+        value: "200"   # caps paid runs per 24h on the public demo
 
 databases:
   - name: agentwatch-db

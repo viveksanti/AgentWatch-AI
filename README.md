@@ -10,7 +10,7 @@
 
 ## What it does
 
-AgentWatch is a full-stack AI agent dashboard. You configure agents with custom roles and system prompts, run them on text tasks or uploaded documents (PDF, DOCX, TXT), and monitor every execution with full observability — latency, token usage, estimated cost, and success rate.
+AgentWatch is a full-stack AI agent dashboard. You configure agents with custom roles, system prompts, and tools, run them on text tasks or uploaded documents (PDF, DOCX, TXT), and monitor every execution with full observability — **whether the answer was actually good**, which tools the agent called, latency, input/output tokens, and real cost.
 
 **Five pre-built agents are ready to use out of the box:**
 - 🧑‍💼 **Resume Recruiter** — evaluates candidates against job descriptions
@@ -43,14 +43,19 @@ Visitors can also **build their own agent** from a template (email drafter, meet
 
 | Feature | Detail |
 |---|---|
-| **Dual AI provider** | OpenAI first, automatic Gemini fallback. Configurable timeout and model via env vars |
-| **Simulation mode** | Full functionality with no API keys — realistic simulated responses, all executions recorded |
+| **Dual AI provider** | OpenAI first, automatic Gemini fallback. Each run records the provider and model that *actually* answered |
+| **Tool-using agents** | Agents can call tools (safe calculator, current date/time, text statistics) in a bounded loop (max 5 rounds) on both OpenAI and Gemini. Every call is traced with input, output, and latency |
+| **Quality grading** | A reply coming back ≠ a correct answer. Each run is graded PASS / needs review / FAIL, separately from completion status: rule checks (empty, refusal, safety block, truncation, tool failure, expected keywords) plus an LLM judge (1–5) in live mode |
+| **Cost accounting** | Input and output tokens priced per model, judge usage included. Overridable via `MODEL_PRICING_JSON`. Live spend and projected cost of simulated runs are reported separately |
+| **Simulation mode** | Works with no API keys — sample answers, tools still really executed. Every such run is flagged `simulated` in the data and the UI |
+| **Live-run budget** | Caps live (paid) runs per 24h (`LIVE_DAILY_RUN_LIMIT`, default 200); beyond it runs are simulated and labelled as such |
+| **Tests** | 84 unit tests: tool loop on both providers, fallback, pricing, grading, budget cap, calculator parser, demo protection — providers mocked, no keys or DB needed |
 | **Demo protection** | Seeded agents marked `demo=true` in DB; server blocks delete/pause on them server-side |
 | **Rate limiting** | NestJS Throttler — 20 req/min per IP, applied globally; read-only endpoints exempt |
 | **Auto-prune** | `@Cron` job deletes executions older than 7 days nightly — no manual maintenance |
 | **Keep-alive ping** | Frontend pings `/api/ping` every 14 min — prevents Render free tier spin-down |
 | **Document AI** | PDF, DOCX, TXT extraction via `pdf-parse` + `mammoth`; prompt-injected securely |
-| **Observability** | Per-execution latency, tokens, cost; per-agent breakdown chart; 15s live refresh |
+| **Observability** | Quality pass rate, completion rate, live spend, latency/token trends, per-agent runs/tokens/cost; 15s live refresh |
 | **One-command local** | `docker compose up --build` — Postgres + backend + frontend, DB seeded automatically |
 
 ---
@@ -82,9 +87,10 @@ agentwatch-ai/
 └── backend/                  # NestJS API
     ├── src/
     │   ├── agents/           # CRUD + demo protection + 50-agent cap
-    │   ├── executions/       # run, run-document, test, nightly prune scheduler
+    │   ├── executions/       # run, run-document, test, live-run budget, nightly prune
+    │   ├── evaluation/       # quality grading: rule checks + LLM judge
     │   ├── observer/         # overview + per-agent breakdown endpoint
-    │   ├── ai/               # OpenAI + Gemini with fallback + simulation
+    │   ├── ai/               # OpenAI + Gemini tool loop, fallback, simulation, pricing, tools
     │   └── app.controller.ts # health check + /api/ping keep-alive
     ├── prisma/
     │   ├── schema.prisma     # Agent (demo flag) + Execution models
@@ -174,9 +180,24 @@ Redeploy the backend. Done — your app is live.
 
 ---
 
-### Live AI mode (optional)
+### Live AI mode (recommended for the public demo)
 
-Set `OPENAI_API_KEY` and/or `GEMINI_API_KEY` as environment variables on the Render service and change `AI_SIMULATION` to `false`. OpenAI is tried first; Gemini is used as automatic fallback.
+Set `OPENAI_API_KEY` and/or `GEMINI_API_KEY` as environment variables on the Render service and change `AI_SIMULATION` to `false`. OpenAI is tried first; Gemini is used as automatic fallback. A Gemini key from [Google AI Studio](https://aistudio.google.com/apikey) is the cheapest way to get real answers.
+
+- Live runs are graded by an LLM judge (an extra small call per run; turn off with `AI_JUDGE=false`).
+- `LIVE_DAILY_RUN_LIMIT` (default `200`) caps paid runs per 24 hours; after that, runs are simulated and labelled as such.
+- Make sure whichever key is tried first has credit: a provider that errors costs a round-trip before the fallback kicks in.
+
+### How a run is judged
+
+| Field | Meaning |
+|---|---|
+| `status` | `SUCCESS` = the provider returned a response · `FAILED` = the call errored |
+| `quality` | `PASS` · `WARN` (needs review) · `FAIL` — was the answer usable. `UNSCORED` for runs recorded before grading existed |
+| `score` | 0–100: judge score × 20 in live mode, otherwise share of rule checks passed |
+| `evaluation` | Each check with its detail, the judge's score and reason, and notes |
+
+The judge is a model and can be wrong (it is a signal, not ground truth) — the tool trace and check details are there so you can verify.
 
 ---
 
@@ -191,6 +212,10 @@ Set `OPENAI_API_KEY` and/or `GEMINI_API_KEY` as environment variables on the Ren
 | `GEMINI_MODEL` | No | Gemini model — defaults to `gemini-2.5-flash` |
 | `AI_PROVIDER_TIMEOUT_MS` | No | Per-provider timeout — defaults to 30s |
 | `AI_SIMULATION` | No | `true` forces simulated responses |
+| `AI_JUDGE` | No | `false` disables the LLM judge (rule checks still run) |
+| `AI_JUDGE_MODEL` | No | OpenAI model used for grading — defaults to `gpt-4.1-mini` (Gemini fallback uses `GEMINI_MODEL`) |
+| `LIVE_DAILY_RUN_LIMIT` | No | Max live runs per 24h before falling back to simulation — defaults to `200`; `0` = unlimited |
+| `MODEL_PRICING_JSON` | No | Override/add model prices (USD per 1M tokens), e.g. `{"my-model":{"input":0.5,"output":1.5}}` |
 | `FRONTEND_URL` | No | Comma-separated CORS origins |
 | `PORT` | No | Backend port — defaults to 3001 |
 | `NEXT_PUBLIC_API_URL` | No | Frontend API base URL — defaults to `http://localhost:3001/api` |
@@ -205,7 +230,7 @@ Set `OPENAI_API_KEY` and/or `GEMINI_API_KEY` as environment variables on the Ren
 | Frontend | `npm run build` | Production build |
 | Backend | `npm run start:dev` | API in watch mode |
 | Backend | `npm run build` | Compile TypeScript |
-| Backend | `npm test` | Unit tests |
+| Backend | `npm test` | Unit tests (84, no DB or API keys needed) |
 | Backend | `npm run db:setup` | Migrate + generate + seed |
 
 ---

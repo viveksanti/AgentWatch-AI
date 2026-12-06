@@ -10,7 +10,11 @@ import {
   ExecutionTable,
   Loading,
   PageHeader,
+  QualityBadge,
+  RunInsights,
+  RunMeta,
   Status,
+  formatCost,
 } from "@/components/ui";
 
 // ── Quick Try ─────────────────────────────────────────────────────────────────
@@ -47,7 +51,7 @@ const QUICK_SCENARIOS = [
   },
 ];
 
-function QuickTry({ agents, onDone }: { agents: Agent[]; onDone: (ex: Execution) => void }) {
+function QuickTry({ agents, mode, onDone }: { agents: Agent[]; mode: "LIVE" | "SIMULATION" | null; onDone: (ex: Execution) => void }) {
   const [picked, setPicked] = useState<number | null>(null);
   const [task, setTask] = useState("");
   const [running, setRunning] = useState(false);
@@ -93,7 +97,11 @@ function QuickTry({ agents, onDone }: { agents: Agent[]; onDone: (ex: Execution)
           <h2>Try it yourself</h2>
           <p>Pick an agent, edit the task however you like, then hit Run.</p>
         </div>
-        <span className="qt-badge">Simulation mode · no API key needed</span>
+        {mode && (
+          <span className="qt-badge" title={mode === "LIVE" ? "Runs call a real model" : "No API key configured: answers are canned, tools and grading still run"}>
+            {mode === "LIVE" ? "Live AI · real model responses" : "Simulation mode · sample answers"}
+          </span>
+        )}
       </div>
       <div className="qt-grid">
         {QUICK_SCENARIOS.map((s, i) => (
@@ -138,14 +146,10 @@ function QuickTry({ agents, onDone }: { agents: Agent[]; onDone: (ex: Execution)
         <div className="qt-output" ref={outputRef}>
           <div className="qt-output-head">
             <span className="field-label">Response from {result.agent?.name}</span>
-            <div className="qt-meta">
-              <span><strong>{result.model}</strong></span>
-              <span><strong>{result.latency.toLocaleString()} ms</strong></span>
-              <span><strong>{result.tokens}</strong> tokens</span>
-              <span className={`status ${result.status.toLowerCase()}`}><i />{result.status}</span>
-            </div>
+            <RunMeta execution={result} />
           </div>
           <pre className="content-box output">{result.output || result.error || "No output."}</pre>
+          <RunInsights execution={result} />
           <button className="button subtle qt-again-btn" onClick={() => { setResult(null); setErr(""); }}>
             ↩ Try again with a different task
           </button>
@@ -301,19 +305,18 @@ function BuildAgent({ onAgentCreated }: { onAgentCreated: (agent: Agent) => void
           {step === "run" && result && (
             <div ref={outputRef}>
               <div className="qt-compose-head">
-                <span className="qt-compose-label">✅ Agent "{name}" created and ran successfully</span>
+                <span className="qt-compose-label">
+                  {result.status === "SUCCESS" ? "✅" : "⚠️"} Agent &ldquo;{name}&rdquo; created
+                  {result.status === "SUCCESS" ? " and ran its first task" : " — first run failed"}
+                </span>
                 <button className="qt-compose-hint ba-back" onClick={reset}>← Build another</button>
               </div>
               <div className="qt-output-head" style={{ marginTop: 12 }}>
                 <span className="field-label">Response</span>
-                <div className="qt-meta">
-                  <span><strong>{result.model}</strong></span>
-                  <span><strong>{result.latency.toLocaleString()} ms</strong></span>
-                  <span><strong>{result.tokens}</strong> tokens</span>
-                  <span className={`status ${result.status.toLowerCase()}`}><i />{result.status}</span>
-                </div>
+                <RunMeta execution={result} />
               </div>
               <pre className="content-box output">{result.output || result.error || "No output."}</pre>
+              <RunInsights execution={result} />
             </div>
           )}
         </div>
@@ -388,6 +391,11 @@ export default function ExecutionsPage() {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const [testResult, setTestResult] = useState("");
+  const [testPassed, setTestPassed] = useState(true);
+  const [mode, setMode] = useState<"LIVE" | "SIMULATION" | null>(null);
+  useEffect(() => {
+    api.overview().then((o) => setMode(o.runtimeMode)).catch(() => setMode(null));
+  }, []);
   const load = useCallback(() => {
     Promise.all([api.executions(200), api.agents()])
       .then(([runs, list]) => {
@@ -405,7 +413,10 @@ export default function ExecutionsPage() {
     () =>
       rows.filter(
         (r) =>
-          (status === "ALL" || r.status === status) &&
+          (status === "ALL" ||
+            (status === "QUALITY_FAIL"
+              ? r.quality === "FAIL" || r.quality === "WARN"
+              : r.status === status)) &&
           `${r.task} ${r.agent?.name} ${r.model}`
             .toLowerCase()
             .includes(query.toLowerCase()),
@@ -438,10 +449,14 @@ export default function ExecutionsPage() {
     setError("");
     try {
       const result = await api.testAgent(agentId);
+      const quality = result.execution.quality;
+      setTestPassed(result.passed);
       setTestResult(
         result.passed
-          ? "Agent test passed: execution completed and returned output."
-          : "Agent test failed. Open its execution for diagnostics.",
+          ? `Agent test passed: the run completed and its answer passed quality checks${quality === "WARN" ? " (with warnings)" : ""}.`
+          : result.execution.status === "FAILED"
+            ? "Agent test failed: the provider call did not complete. Open its execution for diagnostics."
+            : "Agent test failed: a response came back but did not pass quality checks. Open its execution for details.",
       );
       setSelected(result.execution);
       load();
@@ -477,7 +492,7 @@ export default function ExecutionsPage() {
       />
       {error && <ErrorBanner message={error} />}
       {!loading && agents.length > 0 && (
-        <QuickTry agents={agents} onDone={(ex) => { setSelected(ex); load(); }} />
+        <QuickTry agents={agents} mode={mode} onDone={(ex) => { setSelected(ex); load(); }} />
       )}
       {!loading && (
         <BuildAgent onAgentCreated={() => load()} />
@@ -492,13 +507,13 @@ export default function ExecutionsPage() {
           />
         </div>
         <div className="tabs">
-          {["ALL", "SUCCESS", "FAILED"].map((x) => (
+          {["ALL", "SUCCESS", "FAILED", "QUALITY_FAIL"].map((x) => (
             <button
               key={x}
               className={status === x ? "active" : ""}
               onClick={() => setStatus(x)}
             >
-              {x === "ALL" ? "All runs" : x.toLowerCase()}
+              {x === "ALL" ? "All runs" : x === "QUALITY_FAIL" ? "needs review" : x.toLowerCase()}
             </button>
           ))}
         </div>
@@ -591,7 +606,7 @@ export default function ExecutionsPage() {
                 <span>{file ? file.name : profile.emptyAttachment}</span>
               </div>
             </label>
-            {testResult && <div className="test-result">{testResult}</div>}
+            {testResult && <div className={`test-result${testPassed ? "" : " failed"}`}>{testResult}</div>}
             <div className="modal-actions">
               <button
                 type="button"
@@ -635,7 +650,11 @@ export default function ExecutionsPage() {
                 <Icon name="close" />
               </button>
             </div>
-            <Status value={selected.status} />
+            <div className="qt-meta">
+              <Status value={selected.status} />
+              <QualityBadge execution={selected} />
+              {selected.simulated && <em className="sim-tag">simulated</em>}
+            </div>
             <section>
               <span className="field-label">Task</span>
               <p className="content-box">{selected.task}</p>
@@ -646,22 +665,36 @@ export default function ExecutionsPage() {
                 {selected.output || selected.error || "No output returned."}
               </pre>
             </section>
+            <RunInsights execution={selected} />
             <div className="detail-grid">
               <div>
                 <span>Model</span>
                 <strong>{selected.model}</strong>
               </div>
               <div>
+                <span>Provider</span>
+                <strong>{selected.provider && selected.provider !== "unknown" ? selected.provider : "—"}</strong>
+              </div>
+              <div>
                 <span>Latency</span>
                 <strong>{selected.latency} ms</strong>
               </div>
               <div>
-                <span>Tokens</span>
-                <strong>{selected.tokens}</strong>
+                <span>Tokens{selected.promptTokens || selected.completionTokens ? " (in / out)" : ""}</span>
+                <strong>
+                  {selected.tokens}
+                  {selected.promptTokens || selected.completionTokens
+                    ? ` (${selected.promptTokens} / ${selected.completionTokens})`
+                    : ""}
+                </strong>
               </div>
               <div>
-                <span>Cost</span>
-                <strong>${selected.cost.toFixed(4)}</strong>
+                <span>{selected.simulated ? "Projected cost (not spent)" : "Estimated cost"}</span>
+                <strong>{formatCost(selected.cost)}</strong>
+              </div>
+              <div>
+                <span>Quality score</span>
+                <strong>{selected.score != null ? `${selected.score}/100` : "—"}</strong>
               </div>
             </div>
             <button

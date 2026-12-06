@@ -9,7 +9,7 @@ export class AgentsService {
   constructor(private prisma: PrismaService) {}
 
   list() {
-    return this.prisma.agent.findMany({ orderBy: { createdAt: 'desc' }, include: { executions: { orderBy: { createdAt: 'desc' }, take: 1 } } });
+    return this.prisma.agent.findMany({ orderBy: { createdAt: 'desc' }, include: { executions: { orderBy: { createdAt: 'desc' }, take: 1 }, _count: { select: { executions: true } } } });
   }
 
   async create(data: CreateAgentDto) {

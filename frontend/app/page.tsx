@@ -15,7 +15,7 @@ export default function OverviewPage() {
     <PageHeader
       eyebrow="AgentWatch · AI Operations"
       title="Your AI workforce, in one place."
-      description="Create agents, run them on real tasks, and monitor every execution — latency, tokens, cost, and success rate — without touching a config file."
+      description="Create agents, give them tools, run them on real tasks, and monitor every execution — answer quality, latency, tokens, and cost — without touching a config file."
       action={<Link className="button primary" href="/executions"><Icon name="play"/>Try it now</Link>}
     />
     {error && <div className="error-banner">Unable to reach the API — check that the backend is running. {error}</div>}
@@ -36,7 +36,7 @@ export default function OverviewPage() {
       <Link href="/observability" className="hero-card card">
         <div className="hero-card-icon green"><Icon name="pulse"/></div>
         <strong>Watch it run</strong>
-        <p>Every execution is tracked — latency trend, token usage, success rate, and cost. The dashboard updates live as you use it.</p>
+        <p>Every execution is tracked and graded — quality checks, tool calls, latency, tokens, and cost. The dashboard updates live as you use it.</p>
         <span className="hero-card-cta">Go to Observability →</span>
       </Link>
     </div>
@@ -45,7 +45,7 @@ export default function OverviewPage() {
       <section className="metric-grid">
         <Metric label="Total agents" value={data.agents} note={`${data.activeAgents} active`} icon="agents" tone="violet" />
         <Metric label="Executions" value={data.executions} note="All-time runs" icon="runs" tone="blue" />
-        <Metric label="Success rate" value={`${data.successRate}%`} note={`${data.statuses.FAILED ?? 0} failed`} icon="pulse" tone="green" />
+        <Metric label="Quality pass rate" value={data.qualityPassRate != null ? `${data.qualityPassRate}%` : "—"} note={`${data.successRate}% completed · ${data.qualityCounts?.FAIL ?? 0} failed grading`} icon="pulse" tone="green" />
         <Metric label="Avg. latency" value={`${data.avgLatency}ms`} note="Last 100 runs" icon="dashboard" tone="orange" />
       </section>
       <section className="split-grid">

@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import type { Agent } from "@/lib/types";
+import type { Agent, ToolInfo } from "@/lib/types";
 import { Icon } from "@/components/icons";
 import {
   Empty,
@@ -20,6 +20,7 @@ const blank = {
   provider: "openai",
   model: "gpt-4.1-mini",
   temperature: 0.2,
+  tools: [] as string[],
 };
 
 export default function AgentsPage() {
@@ -28,6 +29,11 @@ export default function AgentsPage() {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<Partial<Agent> | null>(null);
   const [saving, setSaving] = useState(false);
+  const [tools, setTools] = useState<ToolInfo[]>([]);
+  useEffect(() => {
+    // Older backends have no tools endpoint; the picker is simply hidden then.
+    api.tools().then(setTools).catch(() => setTools([]));
+  }, []);
   const load = useCallback(() => {
     api
       .agents()
@@ -112,9 +118,14 @@ export default function AgentsPage() {
                 </div>
                 <div>
                   <span>Runs</span>
-                  <strong>{agent.executions?.length ?? 0}</strong>
+                  <strong>{agent._count?.executions ?? agent.executions?.length ?? 0}</strong>
                 </div>
               </div>
+              {agent.tools && agent.tools.length > 0 && (
+                <div className="agent-tools" title="Tools this agent can call">
+                  {agent.tools.map((tool) => <code key={tool}>{tool}</code>)}
+                </div>
+              )}
               <div className="agent-actions">
                 <button
                   className="button subtle"
@@ -227,6 +238,31 @@ export default function AgentsPage() {
                   }
                 />
               </label>
+              {tools.length > 0 && (
+                <div className="full tool-picker">
+                  <span className="field-label">Tools <span className="optional">— the agent can call these while it works; each call is traced</span></span>
+                  {tools.map((tool) => {
+                    const enabled = editing.tools?.includes(tool.name) ?? false;
+                    return (
+                      <label key={tool.name} className="tool-option">
+                        <input
+                          type="checkbox"
+                          checked={enabled}
+                          onChange={() =>
+                            setEditing({
+                              ...editing,
+                              tools: enabled
+                                ? (editing.tools ?? []).filter((t) => t !== tool.name)
+                                : [...(editing.tools ?? []), tool.name],
+                            })
+                          }
+                        />
+                        <span><strong>{tool.name}</strong><small>{tool.description}</small></span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
               <label className="full">
                 Temperature <span>{editing.temperature}</span>
                 <input

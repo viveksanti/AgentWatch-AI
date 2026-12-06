@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { Overview } from "@/lib/types";
-import { ErrorBanner, Loading, PageHeader } from "@/components/ui";
+import { ErrorBanner, Loading, PageHeader, formatCost } from "@/components/ui";
 
 export default function ObservabilityPage() {
   const [data, setData] = useState<Overview | null>(null);
@@ -21,10 +21,10 @@ export default function ObservabilityPage() {
       {error && <ErrorBanner message={error}/>}
       {!data ? <Loading/> : <>
         <section className="metric-grid">
-          <ObsMetric label="Success rate" value={`${data.successRate}%`} detail="All executions"/>
-          <ObsMetric label="Average latency" value={`${data.avgLatency} ms`} detail="Last 100 executions"/>
-          <ObsMetric label="Tokens processed" value={data.totalTokens.toLocaleString()} detail="Last 100 executions"/>
-          <ObsMetric label="Estimated cost" value={`$${data.totalCost.toFixed(4)}`} detail="Tracked usage"/>
+          <ObsMetric label="Quality pass rate" value={data.qualityPassRate != null ? `${data.qualityPassRate}%` : "—"} detail={`Graded runs · ${data.qualityCounts?.FAIL ?? 0} failed, ${data.qualityCounts?.WARN ?? 0} to review`}/>
+          <ObsMetric label="Completion rate" value={`${data.successRate}%`} detail="Provider returned a response"/>
+          <ObsMetric label="Average latency" value={`${data.avgLatency} ms`} detail={`Last 100 · ${data.totalTokens.toLocaleString()} tokens`}/>
+          <ObsMetric label="Live spend" value={formatCost(data.liveCost ?? data.totalCost)} detail={`${data.liveRuns ?? 0} live runs · estimated from token usage`}/>
         </section>
 
         <section className="split-grid analytics">
@@ -40,12 +40,15 @@ export default function ObservabilityPage() {
 
         <section className="split-grid analytics">
           <div className="card">
-            <div className="card-head"><div><h2>Execution outcomes</h2><p>Success and failure distribution</p></div></div>
+            <div className="card-head"><div><h2>Execution outcomes</h2><p>Did the provider reply, and was the answer any good</p></div></div>
             <div className="outcome">
-              <div className="donut" style={{"--success": `${data.successRate * 3.6}deg`} as React.CSSProperties}><span>{data.executions}</span></div>
+              <div className="donut" style={{"--success": `${(data.qualityPassRate ?? data.successRate) * 3.6}deg`} as React.CSSProperties}><span>{data.executions}</span></div>
               <div className="legend">
-                <p><i className="green"/>Successful <strong>{data.statuses.SUCCESS ?? 0}</strong></p>
-                <p><i className="red"/>Failed <strong>{data.statuses.FAILED ?? 0}</strong></p>
+                <p><i className="green"/>Quality pass <strong>{data.qualityCounts?.PASS ?? 0}</strong></p>
+                <p><i className="amber"/>Needs review <strong>{data.qualityCounts?.WARN ?? 0}</strong></p>
+                <p><i className="red"/>Quality fail <strong>{data.qualityCounts?.FAIL ?? 0}</strong></p>
+                <p><i/>Provider errors <strong>{data.statuses.FAILED ?? 0}</strong></p>
+                {(data.qualityCounts?.UNSCORED ?? 0) > 0 && <p><i/>Ungraded (older runs) <strong>{data.qualityCounts?.UNSCORED}</strong></p>}
               </div>
             </div>
           </div>
@@ -55,14 +58,17 @@ export default function ObservabilityPage() {
               <div><span>Total agents</span><strong>{data.agents}</strong></div>
               <div><span>Active agents</span><strong>{data.activeAgents}</strong></div>
               <div><span>Total executions</span><strong>{data.executions}</strong></div>
-              <div><span>Operational status</span><strong className="operational">Healthy</strong></div>
+              <div><span>Runtime mode</span><strong className={data.runtimeMode === "LIVE" ? "operational" : ""}>{data.runtimeMode === "LIVE" ? "Live AI" : "Simulation"}</strong></div>
+              <div><span>Live / simulated runs</span><strong>{data.liveRuns ?? 0} / {data.simulatedRuns ?? 0}</strong></div>
+              <div><span>Projected cost of simulated runs</span><strong>{formatCost(data.projectedCost ?? 0)}</strong></div>
+              <div><span>Tool calls (last 100 runs)</span><strong>{data.toolCalls ?? 0}</strong></div>
             </div>
           </div>
         </section>
 
         {data.agentBreakdown?.length > 0 && (
           <section className="card">
-            <div className="card-head"><div><h2>Runs per agent</h2><p>Execution volume and token usage by agent</p></div></div>
+            <div className="card-head"><div><h2>Runs per agent</h2><p>Execution volume, token usage, and cost by agent</p></div></div>
             <div className="agent-breakdown">
               {data.agentBreakdown.map((row) => {
                 const max = data.agentBreakdown[0].runs;
@@ -74,7 +80,7 @@ export default function ObservabilityPage() {
                       <div className="ab-bar" style={{ width: `${pct}%` }}/>
                     </div>
                     <span className="ab-runs">{row.runs} run{row.runs !== 1 ? "s" : ""}</span>
-                    <span className="ab-tokens">{row.tokens.toLocaleString()} tokens</span>
+                    <span className="ab-tokens">{row.tokens.toLocaleString()} tokens{row.cost ? ` · ${formatCost(row.cost)}` : ""}</span>
                   </div>
                 );
               })}
