@@ -83,7 +83,7 @@ export default function AgentsPage() {
           </button>
         }
       />
-      {error && <ErrorBanner message={error} />}{" "}
+      {error && <ErrorBanner message={error} />}
       {loading ? (
         <Loading />
       ) : agents.length === 0 ? (
@@ -206,19 +206,8 @@ export default function AgentsPage() {
                   placeholder="What is this agent responsible for?"
                 />
               </label>
-              <label>
-                Provider
-                <select
-                  value={editing.provider ?? "openai"}
-                  onChange={(e) =>
-                    setEditing({ ...editing, provider: e.target.value })
-                  }
-                >
-                  <option value="openai">OpenAI</option>
-                </select>
-              </label>
-              <label>
-                Model
+              <label className="full">
+                Model <span className="optional">— OpenAI model; Gemini is used automatically if OpenAI is unavailable</span>
                 <input
                   required
                   value={editing.model ?? ""}

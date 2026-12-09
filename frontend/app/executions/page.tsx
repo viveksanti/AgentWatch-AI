@@ -478,7 +478,7 @@ export default function ExecutionsPage() {
       <PageHeader
         eyebrow="Try it · Run history"
         title="Executions"
-        description="Five agents are ready to use — pick a scenario below, edit it, and run it. Or build your own agent and run a task immediately."
+        description="Run a ready-made agent on a sample task, or build your own and run it right away."
         action={
           <button
             className="button primary"

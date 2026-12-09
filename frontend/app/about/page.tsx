@@ -8,8 +8,8 @@ const STACK = [
   { label: "NestJS 11", detail: "REST API, modular architecture, TypeScript", tone: "blue" },
   { label: "PostgreSQL + Prisma", detail: "Relational DB, migrations, type-safe ORM", tone: "green" },
   { label: "OpenAI + Gemini", detail: "Dual-provider AI with automatic fallback", tone: "orange" },
-  { label: "Docker Compose", detail: "One-command local and production deployment", tone: "violet" },
-  { label: "Tailwind CSS", detail: "Utility-first styling, responsive layout", tone: "blue" },
+  { label: "Docker Compose", detail: "One-command local setup", tone: "violet" },
+  { label: "Vercel + Render + Neon", detail: "Free-tier hosting for frontend, API, and database", tone: "blue" },
 ];
 
 const DECISIONS = [
@@ -43,7 +43,7 @@ const DECISIONS = [
   },
   {
     title: "Observability as a first-class feature",
-    body: "Every execution stores latency, input/output tokens, cost, quality grade, and tool trace. The observability page shows quality pass rate, completion rate, live spend, trends, and a per-agent breakdown — the kind of data that matters in production AI systems.",
+    body: "Every execution stores latency, input/output tokens, cost, quality grade, and tool trace. The observability page shows quality pass rate, completion rate, live spend, trends, and a per-agent breakdown.",
   },
   {
     title: "Tested",
@@ -58,7 +58,7 @@ export default function AboutPage() {
         <div>
           <span className="eyebrow">About this project</span>
           <h1>AgentWatch</h1>
-          <p className="about-subtitle">A full-stack AI operations platform built to demonstrate production-grade engineering — not just a tutorial project.</p>
+          <p className="about-subtitle">A full-stack platform for running AI agents and measuring how well they actually perform.</p>
         </div>
         <div className="about-links">
           <a className="button primary" href="https://github.com/viveksanti/AgentWatch-AI" target="_blank" rel="noopener noreferrer">

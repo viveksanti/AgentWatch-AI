@@ -39,7 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <span className={`live-dot${apiOk === false ? " dot-error" : ""}`}/>
         <div>
           <strong>{apiOk === null ? "Connecting…" : apiOk ? "API connected" : "API unreachable"}</strong>
-          <small>{apiOk === false ? "Check backend is running" : "AgentWatch is live"}</small>
+          <small>{apiOk === false ? "May be waking up — retrying" : apiOk ? "AgentWatch is live" : "Checking the backend"}</small>
         </div>
       </div>
     </aside>
@@ -48,7 +48,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mobile-brand">AgentWatch</div>
         <div className="top-status">
           <span className={`live-dot${apiOk === false ? " dot-error" : ""}`}/>
-          {apiOk === false ? "API unreachable" : "System operational"}
+          {apiOk === null ? "Connecting…" : apiOk ? "System operational" : "API unreachable"}
         </div>
         <div className="avatar">AW</div>
       </header>
